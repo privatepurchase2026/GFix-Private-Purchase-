@@ -14,7 +14,6 @@
       --accent-soft: rgba(255, 106, 0, 0.14);
       --border: #2a2f3a;
       --ok: #22c55e;
-      --warn: #f59e0b;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
@@ -31,11 +30,11 @@
     h2 { margin: 0 0 10px; font-size: 15px; }
     .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
     label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
-    input, select, button {
+    input, button {
       width: 100%; padding: 11px 12px; border-radius: 10px;
       border: 1px solid var(--border); background: #0f1217; color: var(--text); font-size: 14px;
     }
-    button { cursor: pointer; font-weight: 700; border: none; background: var(--accent); color: #fff; }
+    button { cursor: pointer; font-weight: 700; border: none; background: var(--accent); color: #fff; touch-action: manipulation; }
     button.secondary { background: #262b36; color: var(--text); border: 1px solid var(--border); }
     button.small { padding: 7px 10px; font-size: 12px; width: auto; }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -58,9 +57,9 @@
       <div class="brand" style="margin-bottom:6px;">GFix <span>PRIVATE PURCHASE</span></div>
       <p class="meta" style="margin:0 0 14px;">Enter Owner PIN (default: <b>1234</b>) or Staff PIN (default: <b>0000</b>)</p>
       <label for="pinInput">Access PIN</label>
-      <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" />
+      <input id="pinInput" type="text" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="1234 or 0000" />
       <div style="height:10px;"></div>
-      <button id="unlockBtn">Unlock App</button>
+      <button id="unlockBtn" type="button" onclick="gfixUnlock()">Unlock App</button>
       <p id="pinMsg" class="meta" style="color:#f87171; margin:8px 0 0;"></p>
     </div>
   </section>
@@ -70,15 +69,15 @@
       <div class="brand">GFix <span>PRIVATE PURCHASE</span></div>
       <div class="row">
         <span id="roleBadge" class="badge">STAFF</span>
-        <button id="lockBtn" class="secondary small">Lock</button>
+        <button id="lockBtn" type="button" class="secondary small" onclick="gfixLock()">Lock</button>
       </div>
     </header>
 
     <main>
       <div class="tabs">
-        <button id="tabEntry" class="active">New Entry</button>
-        <button id="tabRank" class="secondary">Supplier Rank</button>
-        <button id="tabHistory" class="secondary">History</button>
+        <button id="tabEntry" type="button" class="active" onclick="gfixTab('Entry')">New Entry</button>
+        <button id="tabRank" type="button" class="secondary" onclick="gfixTab('Rank')">Supplier Rank</button>
+        <button id="tabHistory" type="button" class="secondary" onclick="gfixTab('History')">History</button>
       </div>
 
       <section id="viewEntry" class="card">
@@ -110,7 +109,7 @@
           </div>
         </div>
         <div style="height:12px;"></div>
-        <button id="saveEntryBtn">Save Purchase Entry</button>
+        <button type="button" onclick="gfixSaveEntry()">Save Purchase Entry</button>
       </section>
 
       <section id="viewRank" class="card hidden">
@@ -122,4 +121,155 @@
         <div class="row" style="justify-content:space-between; margin-bottom:8px;">
           <h2 style="margin:0;">Local Purchase History</h2>
           <div class="row">
-            <button id="exportCsvBtn" class="
+            <button type="button" class="secondary small" onclick="gfixExportCsv()">Export CSV</button>
+            <button type="button" class="secondary small" onclick="gfixClear()">Clear</button>
+          </div>
+        </div>
+        <div id="historyList" class="meta">No records yet.</div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const GFIX_KEY = 'gfix_private_purchase_v1';
+    const GFIX_PINS = { owner: '1234', staff: '0000' };
+    let gfixRole = null;
+
+    function gfixEl(id) { return document.getElementById(id); }
+    function gfixLoad() {
+      try { return JSON.parse(localStorage.getItem(GFIX_KEY)) || []; }
+      catch (e) { return []; }
+    }
+    function gfixSave(rows) {
+      try { localStorage.setItem(GFIX_KEY, JSON.stringify(rows)); }
+      catch (e) {}
+    }
+
+    function gfixUnlock() {
+      const pin = (gfixEl('pinInput').value || '').replace(/\s+/g, '');
+      if (pin === GFIX_PINS.owner) gfixRole = 'OWNER';
+      else if (pin === GFIX_PINS.staff) gfixRole = 'STAFF';
+      else {
+        gfixEl('pinMsg').textContent = 'Invalid PIN. Try 1234 (Owner) or 0000 (Staff).';
+        return;
+      }
+      gfixEl('pinMsg').textContent = '';
+      gfixEl('lockScreen').classList.add('hidden');
+      gfixEl('appScreen').classList.remove('hidden');
+      gfixEl('roleBadge').textContent = gfixRole;
+      gfixRenderAll();
+    }
+
+    function gfixLock() {
+      gfixRole = null;
+      gfixEl('pinInput').value = '';
+      gfixEl('appScreen').classList.add('hidden');
+      gfixEl('lockScreen').classList.remove('hidden');
+    }
+
+    function gfixTab(active) {
+      ['Entry', 'Rank', 'History'].forEach((t) => {
+        gfixEl('view' + t).classList.toggle('hidden', t !== active);
+        gfixEl('tab' + t).classList.toggle('active', t === active);
+        gfixEl('tab' + t).classList.toggle('secondary', t !== active);
+      });
+      gfixRenderAll();
+    }
+
+    function gfixSaveEntry() {
+      const item = gfixEl('itemName').value.trim();
+      const supplier = gfixEl('supplierName').value.trim();
+      const price = parseFloat(gfixEl('unitPrice').value);
+      const qty = parseInt(gfixEl('qty').value, 10) || 1;
+      const warranty = parseInt(gfixEl('warrantyDays').value, 10) || 0;
+      const notes = gfixEl('notes').value.trim();
+      if (!item || !supplier || isNaN(price) || price <= 0) {
+        alert('Please enter Item, Supplier, and valid Unit Price.');
+        return;
+      }
+      const rows = gfixLoad();
+      rows.unshift({
+        id: Date.now(),
+        date: new Date().toISOString().slice(0, 10),
+        role: gfixRole,
+        item, supplier, price, qty, warranty, notes
+      });
+      gfixSave(rows);
+      gfixEl('itemName').value = '';
+      gfixEl('unitPrice').value = '';
+      gfixEl('notes').value = '';
+      alert('Saved locally!');
+      gfixTab('Rank');
+    }
+
+    function gfixRenderRank() {
+      const rows = gfixLoad();
+      if (!rows.length) { gfixEl('rankList').textContent = 'No records yet.'; return; }
+      const map = new Map();
+      for (const r of rows) {
+        const key = r.supplier.toLowerCase();
+        if (!map.has(key)) map.set(key, { supplier: r.supplier, count: 0, totalPrice: 0, totalWarranty: 0 });
+        const s = map.get(key);
+        s.count += 1;
+        s.totalPrice += r.price;
+        s.totalWarranty += r.warranty;
+      }
+      const ranked = [...map.values()]
+        .map((s) => ({
+          ...s,
+          avgPrice: s.totalPrice / s.count,
+          avgWarranty: s.totalWarranty / s.count,
+          score: (s.totalPrice / s.count) - (s.totalWarranty * 15)
+        }))
+        .sort((a, b) => a.score - b.score);
+
+      gfixEl('rankList').innerHTML = ranked.map((s, i) => `
+        <div class="rank-item">
+          <div>
+            <div><b>#${i + 1} ${s.supplier}</b></div>
+            <div class="meta">${s.count} entries • Avg warranty: ${Math.round(s.avgWarranty)}d</div>
+          </div>
+          <div class="price">Avg LKR ${s.avgPrice.toFixed(0)}</div>
+        </div>
+      `).join('');
+    }
+
+    function gfixRenderHistory() {
+      const rows = gfixLoad();
+      if (!rows.length) { gfixEl('historyList').textContent = 'No records yet.'; return; }
+      gfixEl('historyList').innerHTML = rows.map((r) => `
+        <div class="log-item">
+          <div>
+            <div><b>${r.item}</b> <span class="meta">(${r.supplier})</span></div>
+            <div class="meta">${r.date} • Qty ${r.qty} • ${r.warranty}d warranty • ${r.role}${r.notes ? ' • ' + r.notes : ''}</div>
+          </div>
+          <div class="price">LKR ${(r.price * r.qty).toLocaleString()}</div>
+        </div>
+      `).join('');
+    }
+
+    function gfixExportCsv() {
+      const rows = gfixLoad();
+      if (!rows.length) return;
+      const header = ['Date,Role,Item,Supplier,UnitPrice,Qty,WarrantyDays,Notes'];
+      const lines = rows.map((r) => [
+        r.date, r.role, `"${r.item}"`, `"${r.supplier}"`, r.price, r.qty, r.warranty, `"${r.notes || ''}"`
+      ].join(','));
+      const blob = new Blob([header.concat(lines).join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'gfix-private-purchase.csv';
+      a.click();
+    }
+
+    function gfixClear() {
+      if (gfixRole !== 'OWNER') { alert('Only OWNER PIN can clear history.'); return; }
+      if (!confirm('Clear all local purchase history?')) return;
+      gfixSave([]);
+      gfixRenderAll();
+    }
+
+    function gfixRenderAll() { gfixRenderRank(); gfixRenderHistory(); }
+  </script>
+</body>
+</html>
