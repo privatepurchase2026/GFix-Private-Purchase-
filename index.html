@@ -1,13 +1,125 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="css/index.css">
-  <script src="js/index.js"></script>
-  <title>html</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GFix PRIVATE PURCHASE</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #181b22;
+      --muted: #9aa3b2;
+      --text: #f4f6f9;
+      --accent: #ff6a00;
+      --accent-soft: rgba(255, 106, 0, 0.14);
+      --border: #2a2f3a;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: #13161c; border-bottom: 1px solid var(--border);
+      padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .brand { font-weight: 800; letter-spacing: 0.4px; font-size: 16px; }
+    .brand span { color: var(--accent); }
+    .badge { font-size: 11px; padding: 4px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    main { max-width: 720px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+    h2 { margin: 0 0 10px; font-size: 15px; }
+    .grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, button {
+      width: 100%; padding: 11px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0f1217; color: var(--text); font-size: 14px;
+    }
+    button { cursor: pointer; font-weight: 700; border: none; background: var(--accent); color: #fff; }
+    button.secondary { background: #262b36; color: var(--text); border: 1px solid var(--border); }
+    button.small { padding: 7px 10px; font-size: 12px; width: auto; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .rank-item, .log-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 12px; border-radius: 10px; background: #12151b; border: 1px solid var(--border); margin-top: 8px;
+    }
+    .meta { font-size: 12px; color: var(--muted); }
+    .price { font-weight: 800; color: var(--ok); }
+    .lock-wrap { max-width: 380px; margin: 48px auto; padding: 16px; }
+    .hidden { display: none !important; }
+    .tabs { display: flex; gap: 8px; }
+    .tabs button { flex: 1; }
+    .tabs button.active { background: var(--accent); color: #fff; }
+  </style>
 </head>
 <body>
-	<h1>html</h1>
-</body>
-</html>
+  <section id="lockScreen" class="lock-wrap">
+    <div class="card">
+      <div class="brand" style="margin-bottom:6px;">GFix <span>PRIVATE PURCHASE</span></div>
+      <p class="meta" style="margin:0 0 14px;">Enter Owner PIN (default: <b>1234</b>) or Staff PIN (default: <b>0000</b>)</p>
+      <label for="pinInput">Access PIN</label>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="••••" />
+      <div style="height:10px;"></div>
+      <button id="unlockBtn">Unlock App</button>
+      <p id="pinMsg" class="meta" style="color:#f87171; margin:8px 0 0;"></p>
+    </div>
+  </section>
+
+  <div id="appScreen" class="hidden">
+    <header>
+      <div class="brand">GFix <span>PRIVATE PURCHASE</span></div>
+      <div class="row">
+        <span id="roleBadge" class="badge">STAFF</span>
+        <button id="lockBtn" class="secondary small">Lock</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="tabs">
+        <button id="tabEntry" class="active">New Entry</button>
+        <button id="tabRank" class="secondary">Supplier Rank</button>
+        <button id="tabHistory" class="secondary">History</button>
+      </div>
+
+      <section id="viewEntry" class="card">
+        <h2>Record Purchase Quote / Order</h2>
+        <div class="grid">
+          <div>
+            <label for="itemName">Part / Item Name</label>
+            <input id="itemName" placeholder="e.g. Dell 14 FHD LCD" />
+          </div>
+          <div>
+            <label for="supplierName">Supplier Name</label>
+            <input id="supplierName" placeholder="e.g. Unity Trade" />
+          </div>
+          <div>
+            <label for="unitPrice">Unit Price (LKR)</label>
+            <input id="unitPrice" type="number" step="0.01" placeholder="18500" />
+          </div>
+          <div>
+            <label for="qty">Qty</label>
+            <input id="qty" type="number" min="1" value="1" />
+          </div>
+          <div>
+            <label for="warrantyDays">Warranty (Days)</label>
+            <input id="warrantyDays" type="number" min="0" value="30" />
+          </div>
+          <div>
+            <label for="notes">Notes</label>
+            <input id="notes" placeholder="Cash / Credit / Batch" />
+          </div>
+        </div>
+        <div style="height:12px;"></div>
+        <button id="saveEntryBtn">Save Purchase Entry</button>
+      </section>
+
+      <section id="viewRank" class="card hidden">
+        <h2>Smart Supplier Ranking (Lower Avg Price + Warranty)</h2>
+        <div id="rankList" class="meta">No records yet.</div>
+      </section>
+
+      <section id="viewHistory" class="card hidden">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <h2 style="margin:0;">Local Purchase History</h2>
+          <div class="row">
+            <button id="exportCsvBtn" class="
